@@ -12,6 +12,7 @@ from pathlib import Path
 from .ledger import Ledger, read_batch
 from .report import ASSETS, EXPORTS, data_script, export_csv, offline_html, payload
 from .sample import BATCHES, sample_batches
+from .verify import verify
 
 
 def serve(page: str, port: int) -> None:
@@ -61,11 +62,12 @@ def parser() -> argparse.ArgumentParser:
     export = commands.add_parser("export", help="stream a CSV export to a new file")
     export.add_argument("--kind", choices=EXPORTS, default="journeys")
     summary = commands.add_parser("summary", help="print totals as JSON")
-    for command in [ingest, export, report, summary]:
+    audit = commands.add_parser("verify", help="compare incremental results to an in-memory rebuild")
+    for command in [ingest, export, report, summary, audit]:
         command.add_argument("--db", required=True, type=Path)
     for command in [export, report]:
         command.add_argument("--out", required=True, type=Path)
-    commands.add_parser("build-demo", help="regenerate the checked-in web/scenarios.js from source")
+    commands.add_parser("build-demo", help="regenerate web/scenarios.js and the offline docs/index.html")
     return root
 
 
@@ -81,6 +83,9 @@ def run(args: argparse.Namespace) -> None:
             (args.directory / name).write_bytes(body)
     elif args.command == "build-demo":
         (ASSETS / "scenarios.js").write_text(data_script(payload()), encoding="utf-8", newline="\n")
+        docs = ASSETS.parent / "docs"
+        docs.mkdir(exist_ok=True)
+        (docs / "index.html").write_text(offline_html(), encoding="utf-8", newline="\n")
     elif args.command == "ingest":
         with Ledger(args.db) as ledger:
             for path in args.files:
@@ -92,6 +97,8 @@ def run(args: argparse.Namespace) -> None:
         with Ledger(args.db) as ledger:
             if args.command == "summary":
                 print(json.dumps(ledger.totals(), indent=2))
+            elif args.command == "verify":
+                print(json.dumps(verify(ledger), indent=2))
             elif args.command == "report":
                 page = offline_html(ledger)
                 with args.out.open("x", encoding="utf-8", newline="\n") as stream:
