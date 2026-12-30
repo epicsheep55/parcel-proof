@@ -12,6 +12,63 @@ const { model, data, map } = vm.runInNewContext(
 const runs = model.states(data);
 const demo = runs[2];
 
+test("the UI independently derives each journey from event facts", () => {
+  for (const edit of [
+    c => { c.scans[3][3]++; }, // Move only the original delivery timestamp.
+    c => { c.duration++; },
+    c => { c.onTime = 0; },
+    c => { c.issue = "lane_change"; },
+    c => { c.lane = "S05"; },
+    c => { c.scans[1][1] = "S05"; },
+    c => { c.scans[1][6] = 1; },
+    c => { c.scans[0][7] = 1; },
+    c => { c.scans[1][0] = "EV-43002-2"; },
+  ]) {
+    const broken = structuredClone(data);
+    const parcel = broken.runs[0].changes.find(c => c.id === "PP-43001");
+    edit(parcel);
+    assert.throws(() => model.states(broken), /disagree/, edit.toString());
+  }
+  const wrongReason = structuredClone(data);
+  wrongReason.runs[0].changes.find(c => c.issue === "missing_step").issue = "no_origin";
+  assert.throws(() => model.states(wrongReason), /disagree/);
+});
+
+test("a one-second SLA miss is visible, including in the transit description", () => {
+  const fixture = structuredClone(data);
+  fixture.runs = fixture.runs.slice(0, 1);
+  const row = fixture.runs[0].changes.find(c => c.id === "PP-43001");
+  const sla = fixture.lanes[row.lane][1];
+  const seconds = sla * 3600;
+  row.duration = seconds;
+  row.scans[3][3] = row.scans[0][3] + seconds;
+  row.scans[3][4] = row.scans[3][3] + 60;
+  assert.equal(model.search(model.states(fixture)[0].cases, "", row.id)[0].onTime, 1);
+  assert.match(model.transitDetail(seconds, sla), /exactly at the deadline/);
+  row.scans[3][3]++;
+  row.duration++;
+  assert.throws(() => model.states(fixture), /disagree/);
+  row.onTime = 0;
+  fixture.runs[0].totals.punctual--;
+  const trip = model.search(model.states(fixture)[0].cases, "", row.id)[0];
+  assert.equal(trip.onTime, 0);
+  assert.equal(model.interval(trip.duration), "24h 0m 1s");
+  assert.match(model.transitDetail(trip.duration, sla), /Past the deadline by 1s/);
+  assert.equal(model.interval(3601), "1h 0m 1s");
+  assert.equal(model.interval(0), "0s");
+});
+
+test("the lane scope attributes a changed delivery to the earliest stage", () => {
+  const west = model.search(demo.cases, "W04");
+  const changed = west.filter(c => c.issue === "lane_change" && c.scans.at(-1).lane === "S05");
+  assert.equal(changed.length, 3);
+  assert.equal(changed.reduce((n, c) => n + c.scans.at(-1).copies, 0), 4);
+  assert.ok(changed.every(c => c.scans[0].lane === "W04"));
+  assert.equal(model.count(changed).delivered, 0);
+  assert.equal(model.count(changed).naive, 4);
+  assert.match(read("desk.js"), /Lane filters group the entire parcel by its earliest available stage/);
+});
+
 test("independent UI calculations reconcile all four imported snapshots", () => {
   assert.deepEqual(Array.from(runs, run => run.summary.delivered), [217, 223, 221, 221]);
   assert.deepEqual(runs[2].cases, runs[3].cases);

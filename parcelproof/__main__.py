@@ -94,7 +94,7 @@ def run(args: argparse.Namespace) -> None:
     else:
         if not args.db.is_file() or not args.db.stat().st_size:
             raise ValueError("Open an existing Parcel Proof database")
-        with Ledger(args.db) as ledger:
+        with Ledger(args.db, read_only=True) as ledger:
             if args.command == "summary":
                 print(json.dumps(ledger.totals(), indent=2))
             elif args.command == "verify":

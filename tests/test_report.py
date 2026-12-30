@@ -4,9 +4,10 @@ import csv
 import io
 import json
 import random
+import sqlite3
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 
 from parcelproof.__main__ import parser, run
@@ -52,6 +53,56 @@ class VerificationTest(unittest.TestCase):
 
 
 class ReportTest(unittest.TestCase):
+    def test_read_commands_never_initialize_an_unrelated_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            db = directory / "old #1.db"
+            with closing(sqlite3.connect(db)) as other:
+                other.executescript("CREATE TABLE old (a); DROP TABLE old;")
+                self.assertFalse(other.execute("SELECT 1 FROM sqlite_schema").fetchone())
+            before = db.read_bytes()
+            self.assertTrue(before)
+            for command in ("report", "export", "summary", "verify"):
+                with self.subTest(command=command):
+                    args = [command, "--db", str(db)]
+                    target = directory / "unused.out"
+                    if command in ("report", "export"):
+                        args.extend(["--out", str(target)])
+                    with self.assertRaisesRegex(ValueError, "Parcel Proof"):
+                        run(parser().parse_args(args))
+                    self.assertFalse(target.exists())
+                    self.assertEqual(before, db.read_bytes())
+            with self.assertRaisesRegex(ValueError, "Parcel Proof"):
+                Ledger(db)
+            self.assertEqual(before, db.read_bytes())
+
+    def test_read_mode_checks_version_and_enforces_sqlite_file_permissions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "audit #1 – test.db"
+            with self.assertRaises(sqlite3.OperationalError):
+                Ledger(db, read_only=True)
+            self.assertFalse(db.exists())
+            with Ledger(db) as writer:
+                writer.ingest(encode(trip(2)))
+            before = db.read_bytes()
+            with Ledger(db, read_only=True) as reader:
+                self.assertEqual(reader.totals()["delivered"], 1)
+                self.assertTrue(verify(reader)["verified"])
+                self.assertEqual(reader.db.execute("PRAGMA query_only").fetchone()[0], 1)
+                with self.assertRaisesRegex(ValueError, "read-only"):
+                    reader.ingest(encode(trip(3)))
+                # The file handle itself is read-only even without query_only.
+                reader.db.execute("PRAGMA query_only = OFF")
+                with self.assertRaises(sqlite3.OperationalError):
+                    reader.db.execute("DELETE FROM journeys")
+            self.assertEqual(before, db.read_bytes())
+            with closing(sqlite3.connect(db)) as other:
+                other.execute("PRAGMA user_version = 99")
+            unsupported = db.read_bytes()
+            with self.assertRaisesRegex(ValueError, "Parcel Proof"):
+                Ledger(db, read_only=True)
+            self.assertEqual(unsupported, db.read_bytes())
+
     def test_demo_is_regenerated_from_source(self):
         generated = data_script(payload())
         self.assertEqual((ASSETS / "scenarios.js").read_text("utf-8"), generated)

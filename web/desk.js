@@ -15,13 +15,7 @@
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
   const esc = value => String(value).replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const interval = seconds => {
-    if (seconds === null) return "—";
-    if (seconds < 60) return seconds + "s";
-    const m = Math.floor(seconds / 60);
-    if (m < 60) return `${m}m ${seconds % 60}s`;
-    return `${Math.floor(m / 60)}h ${m % 60}m`;
-  };
+  const interval = model.interval;
   let runs;
   try {
     runs = model.states(data);
@@ -209,7 +203,7 @@
     const [name, sla] = lanes[c.lane];
     const description = c.issue ? model.labels[c.issue][1] :
       c.onTime === null ? "This journey is a valid prefix. It has no delivery and does not enter the on-time denominator." :
-        `${interval(c.duration)} in transit. The lane allows ${sla} hours from acceptance to delivery.`;
+        model.transitDetail(c.duration, sla);
     const conflicts = c.scans.filter(s => s.conflict).map(s => s.event);
     const peers = conflicts.length ? current().cases.filter(other => other.id !== c.id &&
       other.scans.some(s => conflicts.includes(s.event))) : [];
@@ -262,6 +256,7 @@
     drawer("Reference", "Data rules", `
       <h3>What the counts mean</h3>
       <p>Headline metrics cover every lane. The map filters the count chart and the register. Search and status filters apply to the register and CSV export.</p>
+      <p>Lane filters group the entire parcel by its earliest available stage, usually acceptance. A held Westhaven parcel stays on W04 even if a later scan names S05. The scan timeline shows each observed lane.</p>
       <p>A delivery scan is a contract-valid row in the delivered stage. First remove identical business payloads. Then exclude every scan on a held parcel. This leaves one verified delivery per completed trip.</p>
       <p>On-time rate divides completed journeys inside their lane’s deadline by verified deliveries. The clock starts at acceptance. A scan at the deadline is on time.</p>
       <h3>One path, four stages</h3>

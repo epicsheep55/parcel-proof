@@ -56,16 +56,26 @@ def split_rows(raw: bytes) -> tuple[str, list[bytes]]:
 class Ledger:
     """A single connection. Use one instance per thread, closed via a with block."""
 
-    def __init__(self, path: Path | str = ":memory:"):
-        self.db = sqlite3.connect(path, isolation_level=None, timeout=10)
+    def __init__(self, path: Path | str = ":memory:", *, read_only: bool = False):
+        # URI encoding keeps spaces, '#' and '?' in paths separate from SQLite options.
+        source = Path(path).absolute().as_uri() + "?mode=ro" if read_only else path
+        self.db = sqlite3.connect(source, uri=read_only, isolation_level=None, timeout=10)
+        self.read_only = read_only
         self.db.row_factory = sqlite3.Row
         try:
             self.db.execute("PRAGMA foreign_keys = ON")
             self.db.execute("PRAGMA trusted_schema = OFF")
-            with self._transaction(write=True):
+            if read_only:
+                self.db.execute("PRAGMA query_only = ON")
+            # BEGIN IMMEDIATE can allocate a page. Distinguish a brand new
+            # store from an unrelated database whose tables were dropped.
+            can_initialize = not read_only and self.db.execute(
+                "PRAGMA page_count"
+            ).fetchone()[0] == 0
+            with self._transaction(write=not read_only):
                 app = self.db.execute("PRAGMA application_id").fetchone()[0]
                 version = self.db.execute("PRAGMA user_version").fetchone()[0]
-                if app == version == 0 and not self.db.execute(
+                if can_initialize and app == version == 0 and not self.db.execute(
                     "SELECT 1 FROM sqlite_schema LIMIT 1"
                 ).fetchone():
                     run_sql(self.db, "schema.sql")
@@ -77,7 +87,8 @@ class Ledger:
                     self.db.execute(f"PRAGMA user_version = {VERSION}")
                 elif (app, version) != (APP_ID, VERSION):
                     raise ValueError("Expected a Parcel Proof v1 database")
-            self.db.execute("CREATE TEMP TABLE affected (parcel TEXT PRIMARY KEY) STRICT")
+            if not read_only:
+                self.db.execute("CREATE TEMP TABLE affected (parcel TEXT PRIMARY KEY) STRICT")
         except BaseException:
             self.db.close()
             raise
@@ -106,6 +117,8 @@ class Ledger:
             yield db
 
     def ingest(self, raw: bytes) -> Ingest:
+        if self.read_only:
+            raise ValueError("Cannot ingest into a read-only ledger")
         digest, rows = split_rows(raw)
         valid: list[tuple[int, Scan]] = []
         rejects: list[tuple[int, str]] = []

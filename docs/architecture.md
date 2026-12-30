@@ -66,7 +66,7 @@ Every path follows `accepted → sorted → loaded → delivered` on one lane. A
 | `missing_step` | A later stage exists with an intermediate gap. |
 | `clock_order` | Consecutive event times fail strict chronological order. |
 
-The UI groups a held journey by the lane of its earliest expected available stage. Ties use event time, event ID and lane. Inspect individual scans when investigating lane changes. A held journey contributes no transit duration or SLA outcome.
+The UI groups each journey by the lane of its earliest available stage. Ties use event time, event ID and lane. In the collision snapshot, three held W04 parcels have four S05 delivery receipts because one delivery scan was retried. All four receipts appear under W04 in the count chart. The timeline shows the actual lane of each scan. A held journey contributes no transit duration or SLA outcome.
 
 Lane allowances are 18 hours for Highgate, 24 for Millbrook, 12 for Port Union, 30 for Westhaven and 36 for Southbank. The upper boundary is inclusive. Out-of-order receipt lag does not extend the allowance. The on-time denominator includes only complete verified deliveries. Open parcels and quarantined chains never enter it. If that denominator is zero, the desk displays a dash.
 
@@ -87,6 +87,8 @@ Quarantine and retry counts are disjoint. A retry of a held event counts once as
 ## Storage and operating boundaries
 
 - Use a trusted local SQLite file and synthetic or authorized event data. The CLI rejects unknown schema IDs. It is not a sandbox for hostile database files.
+- `summary`, `verify`, `report` and `export` open existing databases with SQLite `mode=ro` and enable `query_only`. Only an ingest operation can initialize a new on-disk ledger.
+- Browser checks recalculate classification, flags, time and service outcomes from the normalized facts and compare them against exported journey fields. The browser relies on the exported lane allowances, copy counts, first receipts and number of rejected lines. Original input files remain outside the report.
 - A file commits in one transaction. When several files are passed to a command, earlier successful imports remain committed if a later file fails.
 - Use `verify` on a machine with memory available for a second copy of the normalized dataset.
 - An interactive report supports 5,000 parcels and 25,000 distinct event facts. It displays up to 1,000 rejected source lines. The CLI exports the entire selected table.
