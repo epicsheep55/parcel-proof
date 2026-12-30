@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Parcel Proof scan v1",
+  "description": "One object per UTF-8 JSONL line. The Python parser also checks duplicate keys, actual calendar dates and timestamp order.",
+  "type": "object",
+  "required": ["event_id", "parcel_id", "lane", "stage", "occurred_at", "received_at"],
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {"type": "string", "pattern": "^EV-[A-Z0-9][A-Z0-9-]{2,31}$"},
+    "parcel_id": {"type": "string", "pattern": "^PP-[0-9]{5,8}$"},
+    "lane": {"type": "string", "enum": ["N01", "E02", "C03", "W04", "S05"]},
+    "stage": {"type": "string", "enum": ["accepted", "sorted", "loaded", "delivered"]},
+    "occurred_at": {"$ref": "#/$defs/stamp"},
+    "received_at": {"$ref": "#/$defs/stamp"}
+  },
+  "$defs": {
+    "stamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    }
+  }
+}
