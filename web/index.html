@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Parcel Proof · Delivery audit</title>
+  <link rel="stylesheet" href="desk.css">
+</head>
+<body>
+  <svg class="glyphs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5V13"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="warning" viewBox="0 0 24 24"><path d="m12 3 10 17H2zM12 9v4m0 3.5v.1"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m6 12 4 4 8-9M21 12a9 9 0 1 1-5-8"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+    <symbol id="scan" viewBox="0 0 24 24"><path d="M3 7V4h4m10 0h4v3m0 10v3h-4M7 20H3v-3m4-9v8m3-8v8m4-8v8m3-8v8"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/></symbol>
+    <symbol id="date" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zm-10 10 10 5 10-5M2 17l10 5 10-5"/></symbol>
+  </svg>
+  <a href="#register" class="skip">Skip to parcel register</a>
+  <header class="masthead">
+    <div class="wrap topbar">
+      <div class="brand">
+        <svg width="34" height="36" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+          <path d="M1 9 17 0l16 9-16 9Z" fill="#e3572f"/>
+          <path d="m1 12 14.5 8v15L1 27Z" fill="#c4421d"/>
+          <path d="m33 12-14.5 8v15L33 27Z" fill="#f07c42"/>
+          <path d="m9 4.5 16 9v7" stroke="#fff" stroke-width="2.3"/>
+        </svg>
+        Parcel Proof
+      </div>
+      <nav aria-label="Audit sections">
+        <button id="overviewNav" aria-pressed="true">Overview</button>
+        <button id="registerNav" aria-pressed="false">Manifest</button>
+        <button id="rulesNav">Data rules</button>
+      </nav>
+      <div class="tools">
+        <span id="sourceLabel" class="source"><i></i> Offline</span>
+        <button class="solid" id="export"><svg class="icon"><use href="#download"/></svg>Export CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <noscript>Enable JavaScript to navigate the local snapshot. You can also run a CSV export from the CLI.</noscript>
+    <p class="error" id="fault" role="alert" hidden></p>
+    <div class="headline">
+      <div>
+        <p class="eyebrow" id="period"></p>
+        <h1 id="title">Delivery audit</h1>
+      </div>
+      <section class="scenarios" id="replay" aria-label="Select a replay step" hidden>
+        <div class="scenarioButtons" id="runs">
+          <button data-run="0"><small>01</small>Intake</button>
+          <button data-run="1"><small>02</small>Late scans</button>
+          <button data-run="2"><small>03</small>Collision</button>
+          <button data-run="3"><small>04</small>Replay</button>
+        </div>
+        <button class="stepNote" id="stepNote"></button>
+      </section>
+    </div>
+
+    <div id="audit">
+      <section class="metrics panel" id="metrics" aria-label="Whole manifest totals"></section>
+      <div class="overviewGrid">
+        <section class="map panel">
+          <div class="panelTitle">
+            <h2>Delivery lanes</h2>
+            <button class="bare" id="scopeClear" hidden>Show all lanes</button>
+            <span id="mapLegend" class="micro">Select a lane to filter</span>
+          </div>
+          <div class="mapPaper" id="map"></div>
+          <div class="routeList" id="routeList"></div>
+        </section>
+        <section class="bridge panel">
+          <div class="panelTitle">
+            <h2>Delivery count</h2>
+            <span id="bridgeScope" class="micro"></span>
+          </div>
+          <div id="bridgePlot"></div>
+          <button class="bridgeLink" id="heldLink"></button>
+        </section>
+      </div>
+    </div>
+
+    <section id="register" class="panel register" aria-labelledby="registerTitle" tabindex="-1">
+      <div class="registerTop">
+        <h2 id="registerTitle">Parcel register</h2>
+        <div class="filters">
+          <label class="find">
+            <svg class="icon"><use href="#search"/></svg>
+            <input class="field" type="search" id="query" placeholder="Parcel or scan ID" aria-label="Search by parcel or scan ID" maxlength="60" autocomplete="off">
+          </label>
+          <select id="lane" aria-label="Filter by lane" class="field"></select>
+        </div>
+      </div>
+      <div class="splitTabs" id="views" role="group" aria-label="Filter parcels by status"></div>
+      <div id="list">
+        <table class="records">
+          <thead>
+            <tr>
+              <th>Parcel ID</th><th>Lane</th><th>Scan path</th><th>State</th>
+              <th>Transit</th><th><abbr title="Maximum time from scan to first receipt">Max lag</abbr></th><th><span class="sr">Open</span></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="noRows" hidden>
+          <strong>No matching parcels.</strong>
+          <button id="clear" class="bare">Clear filters</button>
+        </div>
+      </div>
+      <div class="paging">
+        <span id="pageSummary" aria-live="polite"></span>
+        <div>
+          <button class="square" id="prevPage" aria-label="Previous page"><svg class="icon back"><use href="#chev"/></svg></button>
+          <span id="pageNum"></span>
+          <button class="square" id="nextPage" aria-label="Next page"><svg class="icon"><use href="#chev"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <footer><span>Parcel Proof <b>/</b> UTC timestamps</span><button class="bare" id="evidence">Inspect import ledger</button></footer>
+  </main>
+
+  <dialog id="drawer" aria-labelledby="detailTitle">
+    <header>
+      <div><p class="eyebrow" id="detailKicker"></p><h2 id="detailTitle"></h2></div>
+      <button class="square" id="closeDetail" aria-label="Close details"><svg class="icon"><use href="#close"/></svg></button>
+    </header>
+    <div id="detailBody" class="detailBody"></div>
+  </dialog>
+  <script src="scenarios.js"></script>
+  <script src="model.js"></script>
+  <script src="cartogram.js"></script>
+  <script src="desk.js"></script>
+</body>
+</html>
