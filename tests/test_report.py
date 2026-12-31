@@ -115,6 +115,7 @@ class ReportTest(unittest.TestCase):
             report = offline_html(ledger)
             self.assertNotIn("<script src", report)
             self.assertNotIn('<link rel="stylesheet"', report)
+            self.assertIn('rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,', report)
             self.assertNotIn("untrusted()", report)
             self.assertIn("PP-43031", report)
             self.assertIn('"synthetic":false', report)
